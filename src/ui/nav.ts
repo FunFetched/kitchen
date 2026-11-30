@@ -20,7 +20,16 @@ export class SpatialNav {
     this.current = null;
   }
 
+  /** A re-render replaced the focused element: move focus to its replacement (same data-key). No-op if nothing was focused. */
+  reacquire() {
+    const key = this.current?.dataset.key;
+    if (!key || this.current!.isConnected) return;
+    const el = this.focusables().find((e) => e.dataset.key === key);
+    if (el) this.set(el);
+  }
+
   ensure() {
+    this.reacquire();
     if (this.current?.isConnected && this.current.getClientRects().length) return;
     const els = this.focusables();
     const preferred = els.find((e) => e.dataset.autofocus !== undefined) ?? els.find((e) => e.classList.contains('on')) ?? els[0];

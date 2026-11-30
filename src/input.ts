@@ -108,7 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trackLights: true,
   shelfLights: true,
   canLights: true,
-  finish: 'rwo-natural',
+  finish: 'paint-saguaro',
   door: 'verona',
   pull: 'bar',
   hw: 'black',

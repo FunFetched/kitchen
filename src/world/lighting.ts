@@ -129,6 +129,12 @@ export interface Lighting {
   /** Re-capture the room into the environment map (reflections, bounce light). Call after colours or light change. */
   captureEnvironment(): void;
   /**
+   * Compile every shader the scene needs, for the screen and for the environment capture. Where the browser
+   * compiles in the background (KHR_parallel_shader_compile) this resolves once they're ready, so rendering
+   * afterwards doesn't freeze while they compile. Switching lights or the quality changes which shaders are needed.
+   */
+  compile(camera: THREE.Camera, onProgress?: (fraction: number) => void): Promise<void>;
+  /**
    * Add a switched group of fixtures: their lights, and the material that glows while they are on. The
    * lights are lit when the group is on and the quality isn't low.
    */
@@ -296,6 +302,36 @@ export function setupLighting(
       for (const m of OUTDOOR) m.envMap = envRT.texture;
       scene.backgroundIntensity = bg;
       scene.environmentIntensity = ROOM_ENV;
+    },
+    compile(camera, onProgress) {
+      // The capture renders untoned into a linear target, so it needs its own variant of every shader. compile()
+      // points each material at its program for the current target: note them after each pass.
+      type Program = { program?: WebGLProgram; isReady(): boolean };
+      const programs = new Set<Program>();
+      const note = (materials: Set<THREE.Material>) => {
+        for (const m of materials) {
+          const p = (renderer.properties.get(m) as { currentProgram?: Program }).currentProgram;
+          if (p) programs.add(p);
+        }
+      };
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(cubeRT);
+      note(renderer.compile(scene, camera));
+      renderer.setRenderTarget(target);
+      note(renderer.compile(scene, camera));
+      const all = [...programs];
+      const started = performance.now();
+      return new Promise((resolve) => {
+        const check = () => {
+          // A program deleted meanwhile (its materials moved on) counts as done. Give up waiting after 30 s,
+          // e.g. if the GPU context was lost.
+          const ready = all.filter((p) => p.program === undefined || p.isReady()).length;
+          onProgress?.(all.length ? ready / all.length : 1);
+          if (ready === all.length || performance.now() - started > 30_000) resolve();
+          else setTimeout(check, 30);
+        };
+        check();
+      });
     },
     setQuality(q) {
       if (q === current && !Number.isNaN(time)) return;

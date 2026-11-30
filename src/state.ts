@@ -7,35 +7,17 @@ export interface Design {
   bays: Record<string, BayState>;
 }
 
-/** A sensibly stocked kitchen using the configurations drawn on A7.1. */
-export const DEFAULT_CONTENTS: Record<string, Record<string, string[]>> = {
-  K1: { r0: ['utensil-organizer', 'measuring'], r1: ['saucepan-lg', 'skillet-10'], r2: ['dutch-oven', 'hand-mixer'] },
-  K2: { r0: ['spice-insert', 'gadgets', 'wooden-spoons'], r1: ['skillet-12', 'saucepan-sm'], r2: ['pot-set', 'lids'] },
-  RANGE: { drawer: ['sheet-pans', 'cooling-rack'] },
-  K3: { r0: ['flatware-tray', 'serving-utensils'], r1: ['napkins', 'dish-towels', 'wraps'], r2: ['plates', 'salad-plates', 'bowls'] },
-  K4: { r0: ['knife-block', 'oven-mitts', 'shears'], r1: ['containers', 'zip-bags'], r2: ['mixing-bowls', 'colander'] },
-  K5: {
-    r0s0: ['cereal', 'pasta', 'snacks'],
-    r0s1: ['canisters', 'drinks'],
-    r0s2: ['stand-mixer', 'food-processor'],
-    r1ro0: ['produce', 'cans'],
-    r1ro1: ['waffle-iron', 'baking-dish'],
-    r1ro2: ['cans', 'pasta', 'extracts'],
-  },
-  K6: { r0s0: ['platter', 'cake-pans', 'pie-dish'] },
-  K10: { r1s0: ['soap-caddy', 'sprays', 'dw-pods', 'extinguisher'] },
-  K11: { r0s0: ['stock-pot', 'paper-towels'], r0s1: ['loaf-pans', 'muffin-tin', 'trash-bags'] },
-  DW: { ddUpper: ['glasses', 'mugs', 'bowls'], ddLower: ['plates', 'flatware-basket', 'salad-plates'] },
-  K9: { r0: ['steak-knives', 'scale'], r1: ['aprons'], r2: ['trash-bags', 'immersion-blender'] }, // K9 is 13": the blender doesn't fit its middle drawer
-  'OS-N': { L0: ['plates', 'bowls', 'salad-plates', 'serving-bowl'], L1: ['glasses', 'mugs', 'wine-glasses'], L2: ['cookbooks', 'glass-jars', 'pitcher', 'vase'] },
-  'OS-W1': { L0: ['spice-tier', 'salt-pepper', 'herb-pot', 'canisters'], L1: ['oil-vinegar', 'utensil-crock', 'cookbooks'] },
-  'OS-W2': { L0: ['mugs', 'herb-pot'], L1: ['blender'] },
-  'OS-S': { L0: ['spice-row', 'salt-pepper'], L1: ['herb-pot', 'glass-jars'] },
+/** Layouts that start different from what A7.1 draws (`defaultConfig` stays the drawn one, which share links rely on). */
+const DEFAULT_CONFIGS: Record<string, string> = {
+  K11: 'c-door',
+  K9: 'b-trays',
+  ISL: 'tbl-shelf',
 };
 
+/** The starting kitchen: empty, with the layouts above. "Stock empty spaces" in the menu fills it. */
 export function defaultDesign(): Design {
   const bays: Record<string, BayState> = {};
-  for (const b of BAYS) bays[b.id] = { config: b.defaultConfig, contents: structuredClone(DEFAULT_CONTENTS[b.id] ?? {}) };
+  for (const b of BAYS) bays[b.id] = { config: DEFAULT_CONFIGS[b.id] ?? b.defaultConfig, contents: {} };
   return { version: 1, bays };
 }
 

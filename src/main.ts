@@ -19,12 +19,17 @@ import { SpatialNav } from './ui/nav';
 import { configsFor } from './cabinets/configs';
 import { ITEM_BY_ID } from './items/catalog';
 import { decodeShare, encodeShare, shareCodeInUrl, shareUrl } from './share';
+import { loadDone, loadStep, loadTimes, setLoadProgress } from './ui/loader';
 
 const settings = loadSettings();
 /** When to re-capture the room for reflections and bounce light (0: not pending). Debounced so rapid finish clicks capture once. */
 let envCaptureAt = 0;
+/** The scene's shaders need compiling (lights switched, quality or finish changed): done in the background before rendering again. */
+let compileWanted = false;
+/** Shaders compiling in the background. Rendering holds the last frame until they're ready, instead of freezing on them. */
+let compiling: Promise<void> | null = null;
 const styleOf = (s: Settings): CabinetStyle => ({ door: s.door, finish: s.finish, pull: s.pull as PullStyle, hw: s.hw, box: s.drawerBox as DrawerBox });
-/** Push the settings' cabinet spec into the scene. Fronts and drawers are rebuilt only when their shape changed. */
+/** Push the settings' cabinet spec into the scene. Fronts and drawers are rebuilt only when their shape changed. Returns whether anything changed. */
 function applyStyle(s: Settings, rebuild = true) {
   const reshape = STYLE.door !== s.door || STYLE.pull !== s.pull || STYLE.box !== s.drawerBox;
   const recolor = STYLE.finish !== s.finish || STYLE.hw !== s.hw;
@@ -33,6 +38,7 @@ function applyStyle(s: Settings, rebuild = true) {
   setHardware(s.hw);
   if (reshape && rebuild) kitchen.restyle();
   if ((reshape || recolor) && rebuild) envCaptureAt = performance.now() + 300;
+  return reshape || recolor;
 }
 applyStyle(settings, false); // before the kitchen is built, so it is built in this style
 const applyUiScale = (v: number) => (document.documentElement.style.fontSize = `${16 * v}px`);
@@ -55,6 +61,7 @@ scene.add(batcher.root);
 
 /** Ultra quality renders through a post-processing pipeline (ambient occlusion); made the first time it's needed. */
 let ultra: UltraPipeline | null = null;
+let quality: Settings['quality'] | null = null;
 function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -67,22 +74,31 @@ function applyQuality() {
   lighting.setQuality(settings.quality);
   if (settings.quality === 'ultra' && !ultra) ultra = createUltraPipeline(renderer, scene, camera);
   resize();
+  const changed = quality !== settings.quality;
+  quality = settings.quality;
+  return changed;
 }
 window.addEventListener('resize', resize);
 applyQuality();
 
 // ------------------------------------------------------------------ world
+// Each step yields to let the loading bar paint; nothing below the first await runs until the world is built.
+await loadStep('Building the room', 0.08);
 const ix = new Interactions();
 const room = buildRoom(world, ix);
 lighting.addSwitchedLights('sconces', room.lights, MAT.sconceBulb);
 lighting.addSwitchedLights('track', room.track, MAT.trackLens);
 lighting.addSwitchedLights('shelf', room.shelf, MAT.ledStrip);
 lighting.addSwitchedLights('cans', room.cans, MAT.canLens);
+await loadStep('Fitting the cabinets', 0.18);
 const kitchen = new Kitchen(world, ix, loadDesign() ?? defaultDesign());
 if (kitchen.initialDropped.length) console.warn(`Items that did not fit: ${kitchen.initialDropped.join(' | ')}`);
-// Batch the freshly built world (its meshes become invisible stand-ins), then capture it as the environment.
+// Batch the freshly built world (its meshes become invisible stand-ins), compile its shaders, then capture it as the environment.
 scene.updateMatrixWorld();
 batcher.sync(world);
+await loadStep('Compiling shaders', 0.3);
+await lighting.compile(camera, (f) => setLoadProgress(0.3 + 0.6 * f));
+await loadStep('Lighting the room', 0.9);
 lighting.captureEnvironment();
 
 const start = SPAWNS[0];
@@ -102,6 +118,7 @@ const nav: SpatialNav = new SpatialNav((): HTMLElement | null =>
 
 const screens = new Screens({
   settings,
+  onRendered: () => nav.reacquire(),
   onStart: () => enterPlay(),
   onResume: () => enterPlay(),
   onRefresh: () => {
@@ -112,18 +129,21 @@ const screens = new Screens({
   onSettings: (s) => {
     saveSettings(s);
     input.setScheme(s.scheme);
-    applyStyle(s);
+    const restyled = applyStyle(s);
     player.setHeight(s.heightIn);
     applyUiScale(s.uiScale);
     if (camera.fov !== s.fov) {
       camera.fov = s.fov;
       camera.updateProjectionMatrix();
     }
-    applyQuality();
+    const requality = applyQuality();
     // The sun moves at once; the room's bounce light and reflections are re-captured when the slider settles.
-    const relit = [lighting.setTimeOfDay(s.timeOfDay), lighting.setLightsOn('track', s.trackLights), lighting.setLightsOn('shelf', s.shelfLights), lighting.setLightsOn('cans', s.canLights),
-      lighting.setLightsOn('sconces', s.sconceLights)];
-    if (relit.some(Boolean)) envCaptureAt = performance.now() + 300;
+    const relit = lighting.setTimeOfDay(s.timeOfDay);
+    const switched = [lighting.setLightsOn('track', s.trackLights), lighting.setLightsOn('shelf', s.shelfLights), lighting.setLightsOn('cans', s.canLights),
+      lighting.setLightsOn('sconces', s.sconceLights)].some(Boolean);
+    if (relit || switched) envCaptureAt = performance.now() + 300;
+    // Each switched light, quality level or finish needs its own variant of the shaders.
+    if (switched || requality || restyled) compileWanted = true;
   },
   onTeleport: (id) => {
     const sp = SPAWNS.find((x) => x.id === id)!;
@@ -556,10 +576,19 @@ function frame(now: number) {
   scene.updateMatrixWorld();
   // Shadows are rendered only when something changed: a door or drawer moving, or a batch rebuilt.
   if (batcher.sync(world) || moving) lighting.invalidateShadows();
-  if (envCaptureAt && now > envCaptureAt) {
+  // New shaders compile in the background (after the batches above, so theirs are included) while the last frame stays up.
+  if (compileWanted && !compiling) {
+    compileWanted = false;
+    compiling = lighting.compile(camera).then(() => {
+      compiling = null;
+    });
+  }
+  const holding = compiling !== null;
+  if (envCaptureAt && now > envCaptureAt && !holding) {
     envCaptureAt = 0;
     lighting.captureEnvironment();
   }
+  screens.setBusy(holding || compileWanted || envCaptureAt !== 0);
 
   if (mode === 'play') {
     target = pick();
@@ -578,7 +607,9 @@ function frame(now: number) {
   // Count a whole frame's draws (Ultra makes several renders per frame; three would reset the counts on each).
   renderer.info.autoReset = false;
   renderer.info.reset();
-  if (settings.quality === 'ultra' && ultra) ultra.render();
+  if (holding) {
+    /* keep showing the last frame */
+  } else if (settings.quality === 'ultra' && ultra) ultra.render();
   else renderer.render(scene, camera);
 
   frames++;
@@ -590,10 +621,13 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+
+// Handy for debugging from the console.
+Object.assign(window, { __app: { kitchen, player, ix, camera, scene, renderer, editor, batcher, lighting, world, screens, enterPlay, openEditor, configsFor, nav, input, applyStyle, encodeShare, decodeShare, loadTimes } });
+
+await loadStep('Rendering', 0.95);
+frame(performance.now()); // the first frame, which then keeps the loop going
+loadDone();
 
 loadSharedFromUrl();
 window.addEventListener('hashchange', loadSharedFromUrl);
-
-// Handy for debugging from the console.
-Object.assign(window, { __app: { kitchen, player, ix, camera, scene, renderer, editor, batcher, lighting, world, screens, enterPlay, openEditor, configsFor, nav, input, applyStyle, encodeShare, decodeShare } });

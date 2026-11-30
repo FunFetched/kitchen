@@ -57,6 +57,8 @@ export interface ScreenHooks {
   onTeleport: (id: string) => void;
   onKitchen: (act: 'reset' | 'empty' | 'stock' | 'close' | 'export' | 'import' | 'undo' | 'share') => void;
   padConnected: () => boolean;
+  /** An overlay was re-rendered in place (its elements were replaced). */
+  onRendered?: () => void;
 }
 
 export class Screens {
@@ -66,6 +68,8 @@ export class Screens {
   readonly hint: HTMLElement;
   readonly fps: HTMLElement;
   readonly toastHost: HTMLElement;
+  /** "Applying…" with a spinner, while a setting's change is still being worked into the scene. */
+  readonly busy: HTMLElement;
   readonly start: HTMLElement;
   readonly menu: HTMLElement;
   readonly help: HTMLElement;
@@ -83,6 +87,11 @@ export class Screens {
     this.fps = this.hud.querySelector('#fps')!;
     this.toastHost = div('toast'); // its own layer so messages show above menus and the start screen
     document.body.appendChild(this.toastHost);
+    this.busy = document.createElement('div');
+    this.busy.className = 'busy';
+    this.busy.setAttribute('role', 'status');
+    this.busy.innerHTML = '<i></i>Applying…';
+    this.toastHost.appendChild(this.busy);
     this.help = this.hud.querySelector('#helpcard')!;
     this.resume = this.hud.querySelector('#resume')!;
 
@@ -129,9 +138,21 @@ export class Screens {
     }
   }
 
-  renderStart() {
+  /**
+   * Swap an overlay's contents. Its `.card` is the scroll container and a new one starts at the top, so carry the
+   * scroll position over — unless the overlay is being opened fresh.
+   */
+  private fill(host: HTMLElement, html: string, keepScroll: boolean) {
+    const top = keepScroll ? (host.querySelector('.card')?.scrollTop ?? 0) : 0;
+    host.innerHTML = html;
+    const card = host.querySelector('.card');
+    if (card && top) card.scrollTop = top;
+    this.h.onRendered?.();
+  }
+
+  renderStart(keepScroll = true) {
     const s = this.h.settings;
-    this.start.innerHTML = `<div class="card">
+    this.fill(this.start, `<div class="card">
       <h1>Living + Kitchen walkthrough</h1>
       <p>Main house, LIVING 00 — modelled from sheets A2.1 (floor plan) and A7.1 (interior elevations). Walk the room, open every drawer, door and roll-out, swap cabinet layouts in place, and decide what lives where.</p>
       <div class="row" style="margin:0.875rem 0 0.375rem">
@@ -145,17 +166,17 @@ export class Screens {
       <div style="margin-top:0.375rem">${this.uiScaleRow()}</div>
       <div style="margin-top:0.625rem">${controlsTable(s.scheme)}</div>
       <p style="margin-top:0.75rem">Tip: crouch to see into low drawers. Settings, teleports and kitchen reset live in the menu (<kbd>Esc</kbd>).</p>
-    </div>`;
+    </div>`, keepScroll);
   }
 
   showStart(v: boolean) {
     this.start.hidden = !v;
-    if (v) this.renderStart();
+    if (v) this.renderStart(false);
   }
 
   showMenu(v: boolean) {
     this.menu.hidden = !v;
-    if (v) this.renderMenu();
+    if (v) this.renderMenu(false);
   }
 
   toggleHelp(force?: boolean) {
@@ -167,11 +188,11 @@ export class Screens {
     this.help.innerHTML = `<div class="row" style="justify-content:space-between"><b>Controls</b><span class="muted">${keyHTML(this.h.settings.scheme, 'kbm', 'help')} to hide</span></div>${controlsTable(this.h.settings.scheme)}`;
   }
 
-  renderMenu() {
+  renderMenu(keepScroll = true) {
     const s = this.h.settings;
     const seg = (key: keyof Settings, opts: [string, string][]) =>
       `<div class="seg">${opts.map(([v, l]) => `<button data-act="set" data-k="${key}" data-v="${v}" data-key="set:${key}:${v}" class="${String(s[key]) === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    this.menu.innerHTML = `<div class="card">
+    this.fill(this.menu, `<div class="card">
       <div class="row" style="justify-content:space-between"><h1>Paused</h1><div class="row"><button data-act="refresh" data-key="refresh" title="Reload the page. Your design and settings are kept.">Refresh</button><button class="primary" data-act="resume" data-key="resume" data-autofocus>Resume</button></div></div>
       <div class="cols">
         <div>
@@ -213,7 +234,7 @@ export class Screens {
       ${this.cabinetsHTML()}
       <h2>Controls reference</h2>
       ${controlsTable(s.scheme)}
-    </div>`;
+    </div>`, keepScroll);
   }
 
   /** Material family shown in the finish picker (defaults to the current finish's). */
@@ -303,8 +324,13 @@ export class Screens {
       t.appendChild(b);
     }
     this.toastHost.appendChild(t);
-    while (this.toastHost.children.length > 3) this.toastHost.firstElementChild!.remove();
+    const toasts = this.toastHost.querySelectorAll(':scope > .toast');
+    for (let i = 0; i < toasts.length - 3; i++) toasts[i].remove();
     setTimeout(() => t.remove(), action ? 7000 : 3200);
+  }
+
+  setBusy(on: boolean) {
+    this.busy.classList.toggle('on', on);
   }
 }
 

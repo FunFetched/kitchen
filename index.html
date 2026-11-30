@@ -5,9 +5,87 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Living + Kitchen Walkthrough</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='6' width='26' height='22' rx='3' fill='%23c9a47c'/%3E%3Crect x='6' y='9' width='20' height='5' rx='1' fill='%23e9e1d2'/%3E%3Crect x='6' y='16' width='20' height='9' rx='1' fill='%23e9e1d2'/%3E%3Crect x='13' y='11' width='6' height='1.4' fill='%232b2724'/%3E%3Crect x='13' y='19' width='6' height='1.4' fill='%232b2724'/%3E%3C/svg%3E" />
+    <style>
+      /* The loading screen, styled here so it shows while the app's script and styles download (see src/ui/loader.ts). */
+      #loader {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        background: #111;
+        color: #eceae5;
+        font: clamp(16px, 2.2vmin, 40px) / 1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        transition: opacity 0.35s;
+      }
+      #loader.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loader .ld-card {
+        width: min(22em, 86vw);
+        text-align: center;
+      }
+      #loader .ld-title {
+        font-size: 1.125em;
+        font-weight: 600;
+        margin-bottom: 0.9em;
+      }
+      #loader .ld-bar {
+        height: 0.375em;
+        border-radius: 1em;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+      }
+      #loader .ld-bar i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: #f0b65a;
+        transform-origin: left;
+        transform: scaleX(0);
+        transition: transform 0.25s ease-out;
+        /* Creeps along while the script downloads; the startup steps take over from there. */
+        animation: ld-download 8s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+      }
+      @keyframes ld-download {
+        to {
+          transform: scaleX(0.1);
+        }
+      }
+      #loader .ld-step {
+        margin-top: 0.6em;
+        min-height: 1.4em;
+        font-size: 0.8125em;
+        color: #a3a6ab;
+      }
+      #loader.failed .ld-bar i {
+        background: #e08a7a;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="loader" role="progressbar" aria-label="Loading the walkthrough" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="ld-card">
+        <div class="ld-title">Living + Kitchen walkthrough</div>
+        <div class="ld-bar"><i></i></div>
+        <div class="ld-step">Downloading…</div>
+      </div>
+    </div>
+    <script>
+      // If startup fails, say so on the loading screen rather than leaving the bar stuck.
+      (() => {
+        const fail = (msg) => {
+          const loader = document.getElementById('loader');
+          if (!loader || loader.classList.contains('done')) return;
+          loader.classList.add('failed');
+          loader.querySelector('.ld-step').textContent = `Couldn't start: ${msg}`;
+        };
+        addEventListener('error', (e) => fail(e.message || 'a script failed to load'));
+        addEventListener('unhandledrejection', (e) => fail(e.reason?.message ?? String(e.reason)));
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
