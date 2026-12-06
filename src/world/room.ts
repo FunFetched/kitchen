@@ -13,18 +13,14 @@ import { fireLogsGeometry, logStackGeometry } from './firewood';
 export type AABB = [number, number, number, number];
 
 /**
- * Steel Lighting Co. "The Hawthorne" wall mount (spec sheet S08, 2025): a ∅8" barn dome, 6.75" from its rim to
- * the top of the socket, on the 11" gooseneck (GB06): 14" overall, so the dome's centre is 10.5" from the wall,
- * and the arm rises 4.5" above the socket before curving down into it, from a ∅4.25" backplate. The bulb's tip
- * shows just below the rim. Powder-coated outside (dome, arm and plate) in the cabinet finish's colour; brass
- * inside. Inches; `rim` is the dome's rim
- * height, set so the bulb clears the top-shelf contents (84").
+ * Steel Lighting Co. "The Bel Air" wall mount (spec sheet B10, 2025) on the 11" straight arm (ST11): a ∅10" × 5"
+ * hemispherical dome whose far edge is 15.5" from the wall, so its centre is 10.5" out. The arm runs level, 6.5"
+ * above the rim, from the middle of a ∅4.25" round backplate into an elbow over the dome, which tops out 7.25" above
+ * the rim and drops into the socket cap. The bulb (an A19) hangs inside the dome, its glass just clear of the rim;
+ * `bulb` is its centre's height above the rim. Matte black outside (dome, arm and plate), white inside. Inches;
+ * `rim` is the dome's rim height, set so the shade clears the top-shelf contents (84").
  */
-const HAWTHORNE = { dome: 8, socketTop: 6.75, plate: 4.25, plateT: 0.5, tubeR: 0.4, reach: 10.5, rise: 4.5, rim: 86 };
-/** The dome's outer profile, rim to neck: [radius, height above the rim]. A rounded dome flaring to the rim. */
-const HAWTHORNE_DOME: [number, number][] = [
-  [4, 0], [3.98, 0.37], [3.88, 1.05], [3.65, 1.92], [3.25, 2.85], [2.7, 3.72], [2, 4.53], [1.3, 5.08], [0.8, 5.33],
-];
+const BEL_AIR = { dome: 10, reach: 10.5, arm: 6.5, armR: 0.44, elbowR: 0.5, top: 7.25, plate: 4.25, plateT: 0.35, bulb: 1.3, rim: 86 };
 
 /**
  * Give a fixture's spotlight a real (static) shadow. Shadow maps are only re-rendered when something moves.
@@ -634,39 +630,45 @@ export function buildRoom(world: THREE.Group, ix: Interactions): RoomBuild {
   pb(p, 'white', 268, 174, 92, 304, 183, 103);
   pb(p, 'dark', 270, 174, 92.5, 302, 174.2, 94);
 
-  // ---- Sconces (A7.1): west wall over the shelves, south wall. Steel Lighting Co. Hawthorne on the 11" gooseneck.
+  // ---- Sconces (A7.1): west wall over the shelves, south wall. Steel Lighting Co. Bel Air on the 11" straight arm.
   const sconce = (X: number, Y: number, nx: number, ny: number) => {
-    const H = HAWTHORNE;
-    /** World point d inches out from the wall at height Z (inches; world group space). */
-    const pt = (d: number, Z: number) => new THREE.Vector3(X + nx * d, Z, -(Y + ny * d));
-    const socketTop = H.rim + H.socketTop;
-    const apex = socketTop + H.rise;
-    const plateZ = socketTop + 0.8;
-    // Backplate.
-    const plate = new THREE.CylinderGeometry(H.plate / 2, H.plate / 2, H.plateT, 32);
-    plate.rotateZ(Math.PI / 2); // axis along x
-    plate.rotateY(Math.atan2(ny, nx)); // then along the wall normal
-    plate.translate(X + (nx * H.plateT) / 2, plateZ, -(Y + (ny * H.plateT) / 2));
-    p.geom('sconce', plate);
-    // Gooseneck: out of the plate level, up over a crest, then down into the socket.
-    const R = H.reach;
-    const curve = new THREE.CatmullRomCurve3([
-      pt(H.plateT, plateZ), pt(0.3 * R, plateZ + 0.1), pt(0.62 * R, plateZ + 0.75 * (apex - plateZ)), pt(0.88 * R, apex - 0.15),
-      pt(R, apex - 1.3), pt(R, socketTop + 0.2),
-    ]);
-    p.geom('sconce', new THREE.TubeGeometry(curve, 48, H.tubeR, 10, false));
-    // Dome: outer shell (cabinet colour), inner shell (brass), a rolled rim and a bead, the socket neck and cap.
-    const [cx, cy] = [X + nx * R, Y + ny * R];
+    const B = BEL_AIR;
+    const r = B.dome / 2;
+    const armZ = B.rim + B.arm;
+    /** A cylinder along the wall normal, from d0 to d1 inches out from the wall, its axis at height z. */
+    const outward = (radius: number, d0: number, d1: number, z: number, seg: number) => {
+      const g = new THREE.CylinderGeometry(radius, radius, d1 - d0, seg);
+      g.rotateZ(Math.PI / 2); // axis along x
+      g.rotateY(Math.atan2(ny, nx)); // then along the wall normal
+      const d = (d0 + d1) / 2;
+      g.translate(X + nx * d, z, -(Y + ny * d));
+      p.geom('sconce', g);
+    };
+    // Backplate, the arm's fitting on it, and the arm, which runs into the elbow over the dome's centre.
+    outward(B.plate / 2, 0, B.plateT, armZ, 40);
+    outward(0.8, B.plateT, B.plateT + 0.45, armZ, 20);
+    outward(B.armR, B.plateT + 0.45, B.reach, armZ, 16);
+    const [cx, cy] = [X + nx * B.reach, Y + ny * B.reach];
+    // Dome: a hemisphere up to the socket hole, outer shell (black) and inner shell (white), and the rim's edge.
+    const hole = 1;
+    const topAngle = Math.acos(hole / r);
+    const profile = Array.from({ length: 17 }, (_, i) => (topAngle * i) / 16).map((a) => new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)));
     const lathe = (scale: number) =>
-      new THREE.LatheGeometry(HAWTHORNE_DOME.map(([r, h]) => new THREE.Vector2(r * scale, h)), 48).translate(cx, H.rim, -cy);
+      new THREE.LatheGeometry(profile.map((v) => new THREE.Vector2(v.x * scale, v.y)), 64).translate(cx, B.rim, -cy);
     p.geom('sconce', lathe(1));
-    p.geom('sconceInterior', insideOut(lathe(0.98)));
-    p.geom('sconce', new THREE.TorusGeometry(3.97, 0.08, 6, 48).rotateX(Math.PI / 2).translate(cx, H.rim + 0.04, -cy));
-    p.geom('sconce', new THREE.TorusGeometry(3.9, 0.06, 6, 48).rotateX(Math.PI / 2).translate(cx, H.rim + 0.7, -cy));
-    const neck = HAWTHORNE_DOME[HAWTHORNE_DOME.length - 1][1];
-    p.cylY('sconce', 0.7, cx, H.rim + neck - 0.1, socketTop - 0.3, -cy, 16);
-    p.cylY('sconce', 0.8, cx, socketTop - 0.3, socketTop, -cy, 16);
-    p.geom('sconceBulb', new THREE.SphereGeometry(1.2, 14, 10).translate(cx, H.rim + 0.6, -cy)); // bulb, tip just below the rim
+    p.geom('sconceInterior', insideOut(lathe(0.985)));
+    p.geom('sconce', new THREE.TorusGeometry(r * 0.9925, 0.045, 6, 64).rotateX(Math.PI / 2).translate(cx, B.rim, -cy));
+    // Socket cap on top (washer and hex nut), then the elbow: a post rising from the nut, rounded over at the top.
+    const crown = B.rim + r * Math.sin(topAngle);
+    p.cylY('sconce', 1.05, cx, crown - 0.02, crown + 0.15, -cy, 24);
+    p.cylY('sconce', 0.85, cx, crown + 0.15, crown + 0.5, -cy, 6);
+    const capZ = B.rim + B.top - B.elbowR;
+    p.cylY('sconce', B.elbowR, cx, crown + 0.5, capZ, -cy, 16);
+    p.geom('sconce', new THREE.SphereGeometry(B.elbowR, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(cx, capZ, -cy));
+    // Inside: the socket, and the bulb hanging from it.
+    p.cylY('dark', 0.7, cx, B.rim + 3.3, crown, -cy, 16);
+    p.cylY('sconceBulb', 1.0, cx, B.rim + B.bulb + 0.7, B.rim + 3.3, -cy, 16, 0.55);
+    p.geom('sconceBulb', new THREE.SphereGeometry(1.2, 16, 12).translate(cx, B.rim + B.bulb, -cy));
   };
   for (const [X, Y, nx, ny] of SCONCES) sconce(X, Y, nx, ny);
 
@@ -824,14 +826,14 @@ export function buildRoom(world: THREE.Group, ix: Interactions): RoomBuild {
     }
   }
 
-  // Sconce lights: warm (2700K) from the bulb, which sits low in each dome, so the light spreads wide below
-  // the rim. They cast shadows (the shelves and what's on them).
+  // Sconce lights: warm (2700K) from the bulb, which hangs inside each dome, so the rim cuts the light off about
+  // 75° from straight down. They cast shadows (the shelves and what's on them).
   const lights: THREE.Object3D[] = [];
   for (const [X, Y, nx, ny] of SCONCES) {
-    const x = (X + nx * HAWTHORNE.reach) * IN;
-    const z = -(Y + ny * HAWTHORNE.reach) * IN;
+    const x = (X + nx * BEL_AIR.reach) * IN;
+    const z = -(Y + ny * BEL_AIR.reach) * IN;
     const l = castsShadow(new THREE.SpotLight(0xffd2a1, 0.55, 0, 1.35, 0.7, 2), 2.5); // past the bulb (r 1.2")
-    l.position.set(x, (HAWTHORNE.rim + 0.6) * IN, z);
+    l.position.set(x, (BEL_AIR.rim + BEL_AIR.bulb) * IN, z);
     l.target.position.set(x, 0, z);
     lights.push(l, l.target);
   }

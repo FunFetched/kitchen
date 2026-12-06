@@ -211,10 +211,10 @@ the sconces light the room, and the exposure opens up as your eyes would. The ro
 re-captured when the slider settles. A soft overhead light, also shadowed, darkens
 the floor and counters under tables, shelves and the island. The room is captured from inside into an environment map,
 which provides bounce light and reflections. It is also re-captured when you change the finish. The four kitchen sconces are Steel Lighting Co.
-Hawthorne 8″ barn lights on the 11″ gooseneck: a ∅8″ dome, 10½″ out from the wall on a ∅4.25″ backplate. The dome,
-arm and plate are powder-coated in the cabinet finish's colour and follow it when you change the finish; the interior
-is brass. Sizes are from the 2025 spec sheet. The rim is at 86″, so
-the bulb's tip clears the top-shelf contents. Two recessed track rails run the length of the room, 91″ apart (46″ and 137″ from the east wall, stopping 24″
+Bel Air bowl domes on the 11″ straight arm (ST11): a ∅10″ hemispherical dome whose far edge is 15½″ from the wall, hung
+from a level arm on a ∅4.25″ round backplate. The arm's elbow tops out 7¼″ above the rim. Outside is matte black;
+inside is white, and it glows from the bulb while the sconces are on. Sizes are from the 2025 spec sheet. The rim is at
+86″, so the bulb's tip clears the top-shelf contents. Two recessed track rails run the length of the room, 91″ apart (46″ and 137″ from the east wall, stopping 24″
 short of the end walls), each with five heads aiming 3000K floods straight down. **Track lights**
 in the menu turns them on or off. With them on, the night exposure opens up less, because the room is well lit.
 The sun, the soft overhead light, the four sconces and the two can lights cast real shadows. The sconces' shadows fall

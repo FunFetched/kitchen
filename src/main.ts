@@ -86,7 +86,7 @@ applyQuality();
 await loadStep('Building the room', 0.08);
 const ix = new Interactions();
 const room = buildRoom(world, ix);
-lighting.addSwitchedLights('sconces', room.lights, MAT.sconceBulb);
+lighting.addSwitchedLights('sconces', room.lights, [MAT.sconceBulb, MAT.sconceInterior]);
 lighting.addSwitchedLights('track', room.track, MAT.trackLens);
 lighting.addSwitchedLights('shelf', room.shelf, MAT.ledStrip);
 lighting.addSwitchedLights('cans', room.cans, MAT.canLens);

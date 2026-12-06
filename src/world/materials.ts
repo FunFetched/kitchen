@@ -170,11 +170,10 @@ export const MAT = {
   interior: std(0xe9e1d2, 0.75),
   edge: std(0xd8cdb8, 0.8),
   metal: std(0x2b2724, 0.35, 0.8), // bronze/black pulls
-  /** Steel Lighting Co. Hawthorne sconces: dome, gooseneck and backplate powder-coated in the cabinet finish's
-   *  colour (no grain; set with the finish in setFinish)… */
-  sconce: std(0xc79461, 0.5, 0.05),
-  /** …and a brass interior. */
-  sconceInterior: std(0xc9a063, 0.35, 1),
+  /** Steel Lighting Co. Bel Air sconces: dome, arm and backplate powder-coated matte black… */
+  sconce: std(0x161616, 0.62, 0),
+  /** …and white inside, lit by the bulb while the sconces are on (its glow follows the setting; see lighting.ts). */
+  sconceInterior: std(0xf2f0ec, 0.5, 0, { emissive: 0xffe4bd, emissiveIntensity: 0.3 }),
   counter: std(0xffffff, 0.35, 0, { map: quartzTex }),
   dark: std(0x1d1d1f, 0.7),
   steel: std(0xc4c7ca, 0.32, 0.85),
@@ -233,8 +232,6 @@ export function setFinish(id: string) {
   const f = finishById(id);
   const m = materialOf(f);
   const want = m.grain ? grainTex : null;
-  // The wall sconces are powder-coated to match the cabinets' colour.
-  MAT.sconce.color.setHex(f.color);
   for (const mat of [MAT.finish, MAT.finishH]) {
     mat.color.setHex(f.color);
     mat.roughness = m.roughness;

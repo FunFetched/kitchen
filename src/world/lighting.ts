@@ -135,10 +135,10 @@ export interface Lighting {
    */
   compile(camera: THREE.Camera, onProgress?: (fraction: number) => void): Promise<void>;
   /**
-   * Add a switched group of fixtures: their lights, and the material that glows while they are on. The
+   * Add a switched group of fixtures: their lights, and the materials that glow while they are on. The
    * lights are lit when the group is on and the quality isn't low.
    */
-  addSwitchedLights(group: LightGroup, lights: THREE.Object3D[], glow: THREE.MeshStandardMaterial): void;
+  addSwitchedLights(group: LightGroup, lights: THREE.Object3D[], glow: THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[]): void;
   /** Switch a group on or off. Returns false if nothing changed. */
   setLightsOn(group: LightGroup, on: boolean): boolean;
   setQuality(q: Quality): void;
@@ -205,11 +205,12 @@ export function setupLighting(
   cubeCam.position.set(CAPTURE.X * IN, CAPTURE.Z * IN, -CAPTURE.Y * IN);
   scene.add(cubeCam);
 
-  const groups: Record<LightGroup, { lights: THREE.Object3D[]; glow?: THREE.MeshStandardMaterial; glowOn: number; on: boolean }> = {
-    sconces: { lights: [], glowOn: 0, on: on.sconces },
-    track: { lights: [], glowOn: 0, on: on.track },
-    shelf: { lights: [], glowOn: 0, on: on.shelf },
-    cans: { lights: [], glowOn: 0, on: on.cans },
+  /** Each group's lights, and its glowing materials with their emissive intensity while on. */
+  const groups: Record<LightGroup, { lights: THREE.Object3D[]; glow: [THREE.MeshStandardMaterial, number][]; on: boolean }> = {
+    sconces: { lights: [], glow: [], on: on.sconces },
+    track: { lights: [], glow: [], on: on.track },
+    shelf: { lights: [], glow: [], on: on.shelf },
+    cans: { lights: [], glow: [], on: on.cans },
   };
   let current = quality;
   let time = NaN;
@@ -245,7 +246,7 @@ export function setupLighting(
     fill.color.set(0x7f8fb8).lerp(new THREE.Color(0xe8f0ff), daylight);
     for (const g of Object.values(groups)) {
       for (const l of g.lights) l.visible = shadows && g.on;
-      if (g.glow) g.glow.emissiveIntensity = g.on ? g.glowOn : 0;
+      for (const [m, lit] of g.glow) m.emissiveIntensity = g.on ? lit : 0;
     }
 
     for (const m of OUTDOOR) m.envMapIntensity = ROOM_ENV * lerp(0.02, 1, daylight);
@@ -265,8 +266,7 @@ export function setupLighting(
         scene.add(l);
         g.lights.push(l);
       }
-      g.glow = glow;
-      g.glowOn = glow.emissiveIntensity;
+      for (const m of [glow].flat()) g.glow.push([m, m.emissiveIntensity]);
       apply();
     },
     setLightsOn(group, isOn) {
