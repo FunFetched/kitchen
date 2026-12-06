@@ -228,23 +228,6 @@ BAYS.push(
 /** Left edge of the refrigerator, centred in its niche. */
 export const FRIDGE_X0 = K.fridge.x0 + (K.fridge.x1 - K.fridge.x0 - K.refrigerator.w) / 2;
 
-/** Static collision footprints (plan inches): [x0, y0, x1, y1]. Walls are generated separately. */
-export const SOLIDS: [number, number, number, number][] = [
-  [0, 157, 135, 183], // north run + stub
-  [FRIDGE_X0, N - K.refrigerator.rear - K.refrigerator.dOverall, FRIDGE_X0 + K.refrigerator.w, 157], // fridge doors, proud of the run
-  [0, 0, 25.5, 111.625], // west run
-  [0, 0, K.south.end, 25.5], // south run
-  [K.trash.x0, 0, K.trash.x0 + K.trash.d + 1.5, K.trash.y0 + K.trash.w], // trash can (with its pedal)
-  [72.4, 65.75, 97, 115.75], // island
-  [K.stove.x - K.stove.w / 2, K.stove.back - K.stove.d, K.stove.x + K.stove.w / 2, K.stove.back + K.stove.rear], // wood stove
-  [139, 37, 193, 91], // dining table + chairs (approx.)
-  [224, 0, 336, 41.5], // sectional
-  [296, 41.5, 329, 65], // chaise
-  [205, 84, 232, 110], // armchair
-  [246, 56, 282, 92], // coffee table
-  [212, 6, 230, 23], // side table
-];
-
 export const SPAWNS: { id: string; label: string; x: number; y: number; yaw: number }[] = [
   { id: 'start', label: 'Living room (overview)', x: 175, y: 120, yaw: 2.15 },
   { id: 'sink', label: 'Sink', x: 61, y: 52, yaw: Math.PI },

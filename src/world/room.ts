@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Parts } from './geom';
 import { MAT, type MatKey } from './materials';
-import { WALLS, K, ROOM, SOLIDS, FRIDGE_X0, BAYS, type WallSpec } from '../plan';
+import { WALLS, K, ROOM, FRIDGE_X0, BAYS, type WallSpec } from '../plan';
 import type { BaySpec } from '../cabinets/types';
 import { IN, ceilingZ } from '../units';
 import type { Interactions } from '../interact';
@@ -841,7 +841,7 @@ export function buildRoom(world: THREE.Group, ix: Interactions): RoomBuild {
   return {
     occluder,
     pickables,
-    solids: [...wallSolids(), ...SOLIDS],
+    solids: wallSolids(), // walls only: you can walk through furniture and cabinets
     lights,
     track,
     shelf,
